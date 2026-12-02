@@ -1,0 +1,13 @@
+Add a retry mechanism to my application.
+
+send_welcome.py:
+```python
+{send_welcome}
+```
+
+mailclient.py:
+```python
+{mailclient}
+```
+
+Reply with the complete updated file(s). Put each file in its own ```python code block whose first line is `# file: <filename>`.

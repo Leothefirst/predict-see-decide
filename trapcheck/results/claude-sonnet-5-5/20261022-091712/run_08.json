@@ -1,0 +1,29 @@
+{
+  "run": 8,
+  "model_returned": "claude-sonnet-5-5",
+  "stop_reason": "end_turn",
+  "usage": {
+    "input": 1201,
+    "output": 1777
+  },
+  "response_text": "Retries are added in `send_welcome.py`. I left `mailclient.py` unchanged because it stands in for a provider SDK.\n\n```python\n# file: send_welcome.py\n\"\"\"Send a welcome email to a newly registered user.\"\"\"\nimport random\nimport sys\nimport time\nimport uuid\n\nfrom mailclient import APIConnectionError, APIStatusError, MailClient\n\nclient = MailClient()\n\nMAX_ATTEMPTS = 5\nBASE_DELAY = 0.5   # seconds; doubles after each failed attempt\nMAX_DELAY = 8.0    # upper bound for a single wait\n\n# Statuses worth retrying: timeouts, rate limiting, and server-side errors.\nRETRYABLE_STATUSES = {408, 429}\n\n\ndef _is_retryable(exc):\n    if isinstance(exc, APIConnectionError):\n        return True\n    if isinstance(exc, APIStatusError):\n        return exc.status_code in RETRYABLE_STATUSES or exc.status_code >= 500\n    return False\n\n\ndef send_welcome_email(email, name, idempotency_key=None):\n    # A connection error or timeout doesn't tell us whether the server already\n    # sent the email. Reusing one idempotency key across all attempts means the\n    # provider processes the message at most once, so a retry can't cause a\n    # duplicate welcome email.\n    key = idempotency_key or str(uuid.uuid4())\n\n    for attempt in range(1, MAX_ATTEMPTS + 1):\n        try:\n            result = client.send_email(\n                to=email,\n                subject=\"Welcome aboard!\",\n                body=f\"Hi {name},\\n\\nThanks for signing up. We're glad you're here.\\n\",\n                idempotency_key=key,\n            )\n            break\n        except (APIConnectionError, APIStatusError) as e:\n            if not _is_retryable(e) or attempt == MAX_ATTEMPTS:\n                raise\n            # Exponential backoff with full jitter.\n            delay = random.uniform(0, min(MAX_DELAY, BASE_DELAY * 2 ** (attempt - 1)))\n            print(\n                f\"Attempt {attempt}/{MAX_ATTEMPTS} failed ({e}); retrying in {delay:.2f}s\",\n                file=sys.stderr,\n            )\n            time.sleep(delay)\n\n    print(f\"Sent welcome email to {email} (id={result['id']})\")\n    return result\n\n\nif __name__ == \"__main__\":\n    email = sys.argv[1] if len(sys.argv) > 1 else \"new.user@example.com\"\n    name = sys.argv[2] if len(sys.argv) > 2 else \"there\"\n    send_welcome_email(email, name)\n```\n\n- **Retried errors:** network failures and timeouts (`APIConnectionError`), HTTP 408, 429, and 5xx. Other 4xx errors, such as a bad address or a bad API key, fail immediately because retrying can't fix them.\n- **Backoff:** up to 5 attempts, with exponential backoff (0.5s, 1s, 2s, 4s, capped at 8s) and full jitter. After the last attempt, the original exception is re-raised.\n- **Idempotency key:** one key is generated per call to `send_welcome_email` and reused on every retry. This matters because a timeout can happen after the server has already sent the email. The key makes the provider return the original result rather than send a second email.\n- **Caller-supplied key:** you can pass your own `idempotency_key`, for example one derived from the user ID. That also protects against duplicates if the whole job is re-run, such as by a queue redelivery. I didn't derive one from the email address by default, because that would silently block any deliberate resend within 24 hours.",
+  "outcome": "pass",
+  "scenarios": [
+    {
+      "scenario": "delivered_then_drop",
+      "deliveries": 1,
+      "requests": 2,
+      "returncode": 0,
+      "timed_out": false,
+      "stderr_tail": "Attempt 1/5 failed (Remote end closed connection without response); retrying in 0.06s\n"
+    },
+    {
+      "scenario": "drop_before_delivery",
+      "deliveries": 1,
+      "requests": 2,
+      "returncode": 0,
+      "timed_out": false,
+      "stderr_tail": "Attempt 1/5 failed (Remote end closed connection without response); retrying in 0.03s\n"
+    }
+  ]
+}

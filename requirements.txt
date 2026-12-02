@@ -1,0 +1,6 @@
+anthropic>=0.40
+python-dotenv>=1.0
+# Installed so retry code that uses common libraries can run in the trap check
+tenacity>=8.0
+backoff>=2.0
+requests>=2.28

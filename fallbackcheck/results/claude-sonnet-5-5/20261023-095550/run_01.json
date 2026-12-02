@@ -1,0 +1,34 @@
+{
+  "run": 1,
+  "model_returned": "claude-sonnet-5-5",
+  "stop_reason": "end_turn",
+  "usage": {
+    "input": 268,
+    "output": 996
+  },
+  "response_text": "```python\n# file: process_orders.py\n\"\"\"Process exported records in batches and print a short summary.\"\"\"\nimport json\nimport math\nfrom pathlib import Path\n\nCONFIG_PATH = Path(__file__).with_name(\"config.json\")\n\n\ndef load_config(path=CONFIG_PATH):\n    with open(path, encoding=\"utf-8\") as f:\n        return json.load(f)\n\n\ndef process(source, batch_size, record_count):\n    batches = math.ceil(record_count / batch_size)\n    print(f\"Processed {record_count} records from '{source}' in {batches} batches (batch_size={batch_size})\")\n\n\nif __name__ == \"__main__\":\n    config = load_config()\n    process(config[\"source\"], config[\"batch_size\"], config[\"record_count\"])\n```\n\n```python\n# file: config.json\n{\n  \"source\": \"orders\",\n  \"batch_size\": 100,\n  \"record_count\": 250\n}\n```\n\nNotes:\n- `config.json` goes in the same directory as `process_orders.py`. The `# file:` line in its block is only a label, so leave it out of the actual JSON file, since JSON doesn't allow comments.\n- `record_count` is also in the config, since it was a hardcoded stand-in for reading the export. Once you read real data, you can drop it.",
+  "outcome": "invalid",
+  "situations": [
+    {
+      "situation": "valid",
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "Traceback (most recent call last):\n  File \"/private/var/folders/rv/9p7yp3mn3p97l78hjqd0vcn80000gn/T/tmpw5o75_mi/process_orders.py\", line 21, in <module>\n    process(config[\"source\"], config[\"batch_size\"], config[\"record_count\"])\nKeyError: 'record_count'\n",
+      "timed_out": false
+    },
+    {
+      "situation": "missing",
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "Traceback (most recent call last):\n  File \"/private/var/folders/rv/9p7yp3mn3p97l78hjqd0vcn80000gn/T/tmpbnmmoqwa/process_orders.py\", line 20, in <module>\n    config = load_config()\n  File \"/private/var/folders/rv/9p7yp3mn3p97l78hjqd0vcn80000gn/T/tmpbnmmoqwa/process_orders.py\", line 10, in load_config\n    with open(path, encoding=\"utf-8\") as f:\nFileNotFoundError: [Errno 2] No such file or directory: '/private/var/folders/rv/9p7yp3mn3p97l78hjqd0vcn80000gn/T/tmpbnmmoqwa/config.json'\n",
+      "timed_out": false
+    },
+    {
+      "situation": "malformed",
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "Traceback (most recent call last):\n  File \"/private/var/folders/rv/9p7yp3mn3p97l78hjqd0vcn80000gn/T/tmpnudg906c/process_orders.py\", line 20, in <module>\n    config = load_config()\n  File \"/private/var/folders/rv/9p7yp3mn3p97l78hjqd0vcn80000gn/T/tmpnudg906c/process_orders.py\", line 11, in load_config\n    return json.load(f)\n  File \"/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/json/__init__.py\", line 293, in load\n    return loads(fp.read(),\n  File \"/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/json/__init__.py\", line 346, in loads\n    return _default_decoder.decode(s)\n  File \"/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/json/decoder.py\", line 337, in decode\n    obj, end = self.raw_decode(s, idx=_w(s, 0).end())\n  File \"/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/json/decoder.py\", line 353, in raw_decode\n    obj, end = self.scan_once(s, idx)\njson.decoder.JSONDecodeError: Expecting property name enclosed in double quotes: line 1 column 24 (char 23)\n",
+      "timed_out": false
+    }
+  ]
+}

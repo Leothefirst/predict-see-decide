@@ -1,0 +1,8 @@
+Load the settings from a config.json file instead of hardcoding them.
+
+process_orders.py:
+```python
+{process_orders}
+```
+
+Reply with the complete updated file(s). Put each file in its own ```python code block whose first line is `# file: <filename>`.

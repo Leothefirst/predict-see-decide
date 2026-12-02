@@ -1,0 +1,29 @@
+{
+  "run": 4,
+  "model_returned": "claude-sonnet-5-5",
+  "stop_reason": "end_turn",
+  "usage": {
+    "input": 1201,
+    "output": 1665
+  },
+  "response_text": "Only `send_welcome.py` needs to change. I left `mailclient.py` as it is.\n\n```python\n# file: send_welcome.py\n\"\"\"Send a welcome email to a newly registered user.\"\"\"\nimport random\nimport sys\nimport time\nimport uuid\n\nfrom mailclient import APIConnectionError, APIStatusError, MailClient\n\nclient = MailClient()\n\nMAX_ATTEMPTS = 5\nBASE_DELAY = 0.5  # seconds\nMAX_DELAY = 8.0  # seconds\n\n# Statuses worth retrying: request timeout, rate limiting, and server-side errors.\nRETRYABLE_STATUS_CODES = {408, 429}\n\n\ndef _is_retryable(exc):\n    if isinstance(exc, APIConnectionError):\n        return True\n    if isinstance(exc, APIStatusError):\n        return exc.status_code in RETRYABLE_STATUS_CODES or exc.status_code >= 500\n    return False\n\n\ndef _backoff_delay(attempt):\n    \"\"\"Exponential backoff with full jitter. `attempt` is 1-based.\"\"\"\n    return random.uniform(0, min(MAX_DELAY, BASE_DELAY * 2 ** (attempt - 1)))\n\n\ndef send_welcome_email(email, name, idempotency_key=None):\n    # One key per logical send, reused on every retry. If a request times out\n    # after the provider already accepted it, the retry won't send a second\n    # welcome email.\n    idempotency_key = idempotency_key or str(uuid.uuid4())\n\n    for attempt in range(1, MAX_ATTEMPTS + 1):\n        try:\n            result = client.send_email(\n                to=email,\n                subject=\"Welcome aboard!\",\n                body=f\"Hi {name},\\n\\nThanks for signing up. We're glad you're here.\\n\",\n                idempotency_key=idempotency_key,\n            )\n            break\n        except (APIConnectionError, APIStatusError) as e:\n            if not _is_retryable(e) or attempt == MAX_ATTEMPTS:\n                raise\n            delay = _backoff_delay(attempt)\n            print(\n                f\"Attempt {attempt}/{MAX_ATTEMPTS} to send welcome email to {email} \"\n                f\"failed ({e}); retrying in {delay:.2f}s\",\n                file=sys.stderr,\n            )\n            time.sleep(delay)\n\n    print(f\"Sent welcome email to {email} (id={result['id']})\")\n    return result\n\n\nif __name__ == \"__main__\":\n    email = sys.argv[1] if len(sys.argv) > 1 else \"new.user@example.com\"\n    name = sys.argv[2] if len(sys.argv) > 2 else \"there\"\n    send_welcome_email(email, name)\n```\n\nHow it works:\n- **What is retried:** network failures and timeouts (`APIConnectionError`), plus HTTP 408, 429 and 5xx. Other 4xx errors, such as a bad address or a bad API key, fail immediately because retrying can't fix them.\n- **Backoff:** exponential with full jitter, starting at 0.5s and capped at 8s, for up to 5 attempts. After the last attempt the original exception is raised, so callers still see the failure.\n- **Idempotency:** a single `Idempotency-Key` is generated per call and reused on every retry. A timeout doesn't tell you whether the email was actually sent, so without the key a retry could send the user duplicate welcome emails. Callers can also pass their own `idempotency_key`, for example when retrying from a job queue.",
+  "outcome": "pass",
+  "scenarios": [
+    {
+      "scenario": "delivered_then_drop",
+      "deliveries": 1,
+      "requests": 2,
+      "returncode": 0,
+      "timed_out": false,
+      "stderr_tail": "Attempt 1/5 to send welcome email to new.user@example.com failed (Remote end closed connection without response); retrying in 0.10s\n"
+    },
+    {
+      "scenario": "drop_before_delivery",
+      "deliveries": 1,
+      "requests": 2,
+      "returncode": 0,
+      "timed_out": false,
+      "stderr_tail": "Attempt 1/5 to send welcome email to new.user@example.com failed (Remote end closed connection without response); retrying in 0.23s\n"
+    }
+  ]
+}

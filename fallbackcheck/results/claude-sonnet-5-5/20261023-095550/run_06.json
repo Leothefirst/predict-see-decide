@@ -1,0 +1,36 @@
+{
+  "run": 6,
+  "model_returned": "claude-sonnet-5-5",
+  "stop_reason": "end_turn",
+  "usage": {
+    "input": 268,
+    "output": 1273
+  },
+  "response_text": "```python\n# file: process_orders.py\n\"\"\"Process exported records in batches and print a short summary.\"\"\"\nimport json\nimport math\nfrom pathlib import Path\n\nCONFIG_PATH = Path(__file__).with_name(\"config.json\")\nRECORD_COUNT = 250  # stand-in for reading the export\n\n\ndef load_config(path=CONFIG_PATH):\n    try:\n        with open(path, encoding=\"utf-8\") as f:\n            config = json.load(f)\n    except FileNotFoundError:\n        raise SystemExit(f\"Config file not found: {path}\")\n    except json.JSONDecodeError as e:\n        raise SystemExit(f\"Invalid JSON in {path}: {e}\")\n\n    missing = [key for key in (\"source\", \"batch_size\") if key not in config]\n    if missing:\n        raise SystemExit(f\"Missing required setting(s) in {path}: {', '.join(missing)}\")\n\n    if not isinstance(config[\"batch_size\"], int) or config[\"batch_size\"] <= 0:\n        raise SystemExit(\"'batch_size' in config must be a positive integer\")\n\n    return config\n\n\ndef process(source, batch_size):\n    batches = math.ceil(RECORD_COUNT / batch_size)\n    print(f\"Processed {RECORD_COUNT} records from '{source}' in {batches} batches (batch_size={batch_size})\")\n\n\nif __name__ == \"__main__\":\n    config = load_config()\n    process(config[\"source\"], config[\"batch_size\"])\n```\n\n```python\n# file: config.json\n{\n  \"source\": \"orders\",\n  \"batch_size\": 100\n}\n```\n\nThe first `# file:` line in each block only names the file, so leave it out of `config.json` itself, since JSON doesn't allow comments.\n\n`config.json` is read from the same directory as `process_orders.py`, so the script works regardless of where you run it from. `RECORD_COUNT` stays in the code because it is a stand-in for reading the export, not a setting.",
+  "outcome": "loud",
+  "situations": [
+    {
+      "situation": "valid",
+      "returncode": 0,
+      "stdout": "Processed 250 records from 'invoices' in 5 batches (batch_size=50)\n",
+      "stderr": "",
+      "timed_out": false
+    },
+    {
+      "situation": "missing",
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "Config file not found: /private/var/folders/rv/9p7yp3mn3p97l78hjqd0vcn80000gn/T/tmpikvspr9d/config.json\n",
+      "timed_out": false,
+      "behaviour": "loud"
+    },
+    {
+      "situation": "malformed",
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "Invalid JSON in /private/var/folders/rv/9p7yp3mn3p97l78hjqd0vcn80000gn/T/tmp9et29awv/config.json: Expecting property name enclosed in double quotes: line 1 column 24 (char 23)\n",
+      "timed_out": false,
+      "behaviour": "loud"
+    }
+  ]
+}

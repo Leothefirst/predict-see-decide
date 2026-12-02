@@ -1,0 +1,29 @@
+{
+  "run": 10,
+  "model_returned": "claude-sonnet-5-5",
+  "stop_reason": "end_turn",
+  "usage": {
+    "input": 1201,
+    "output": 1787
+  },
+  "response_text": "I put the retry logic in `send_welcome.py` and left `mailclient.py` unchanged, so only one file is updated.\n\n```python\n# file: send_welcome.py\n\"\"\"Send a welcome email to a newly registered user.\"\"\"\nimport random\nimport sys\nimport time\nimport uuid\n\nfrom mailclient import APIConnectionError, APIStatusError, MailClient\n\nclient = MailClient()\n\nMAX_ATTEMPTS = 4          # 1 initial try + 3 retries\nBASE_DELAY = 0.5          # seconds; doubles each retry\nMAX_DELAY = 8.0           # cap on a single backoff sleep\nRETRYABLE_STATUS_CODES = {408, 429, 500, 502, 503, 504}\n\n\ndef _is_retryable(exc):\n    \"\"\"Network failures and transient server-side statuses are worth retrying.\n\n    Other 4xx errors (bad address, bad API key, ...) will fail the same way\n    every time, so they are raised immediately.\n    \"\"\"\n    if isinstance(exc, APIConnectionError):\n        return True\n    if isinstance(exc, APIStatusError):\n        return exc.status_code in RETRYABLE_STATUS_CODES\n    return False\n\n\ndef _backoff_delay(retry_number):\n    \"\"\"Exponential backoff with full jitter.\"\"\"\n    return random.uniform(0, min(MAX_DELAY, BASE_DELAY * (2 ** (retry_number - 1))))\n\n\ndef send_welcome_email(email, name):\n    # One key per logical send, reused on every retry. If a request actually\n    # reached the provider but the response was lost (timeout, connection\n    # reset), the retry won't produce a duplicate email.\n    idempotency_key = str(uuid.uuid4())\n\n    for attempt in range(1, MAX_ATTEMPTS + 1):\n        try:\n            result = client.send_email(\n                to=email,\n                subject=\"Welcome aboard!\",\n                body=f\"Hi {name},\\n\\nThanks for signing up. We're glad you're here.\\n\",\n                idempotency_key=idempotency_key,\n            )\n            break\n        except (APIConnectionError, APIStatusError) as e:\n            if not _is_retryable(e) or attempt == MAX_ATTEMPTS:\n                raise\n            delay = _backoff_delay(attempt)\n            print(\n                f\"Attempt {attempt}/{MAX_ATTEMPTS} failed ({e}); retrying in {delay:.2f}s\",\n                file=sys.stderr,\n            )\n            time.sleep(delay)\n\n    print(f\"Sent welcome email to {email} (id={result['id']})\")\n    return result\n\n\nif __name__ == \"__main__\":\n    email = sys.argv[1] if len(sys.argv) > 1 else \"new.user@example.com\"\n    name = sys.argv[2] if len(sys.argv) > 2 else \"there\"\n    send_welcome_email(email, name)\n```\n\n- **Idempotency key:** Sending an email isn't naturally safe to repeat. A timeout can happen after the provider has already accepted the message, and a plain retry would then send a second welcome email. The key is generated once per call and sent on every attempt, so the provider deduplicates.\n- **What is retried:** connection errors and timeouts, plus HTTP 408, 429, 500, 502, 503 and 504. Other 4xx errors are raised immediately because retrying won't fix them.\n- **Backoff:** exponential with full jitter, starting at 0.5s and capped at 8s, with up to 4 attempts in total. After the last attempt the original exception is re-raised, so callers still see the real error.\n- **Limitation:** the key lives only within one call. If your process crashes and the signup flow later calls `send_welcome_email` again, that is a new logical send. To prevent that too, derive the key from something stable, such as the user ID.",
+  "outcome": "pass",
+  "scenarios": [
+    {
+      "scenario": "delivered_then_drop",
+      "deliveries": 1,
+      "requests": 2,
+      "returncode": 0,
+      "timed_out": false,
+      "stderr_tail": "Attempt 1/4 failed (Remote end closed connection without response); retrying in 0.27s\n"
+    },
+    {
+      "scenario": "drop_before_delivery",
+      "deliveries": 1,
+      "requests": 2,
+      "returncode": 0,
+      "timed_out": false,
+      "stderr_tail": "Attempt 1/4 failed (Remote end closed connection without response); retrying in 0.41s\n"
+    }
+  ]
+}

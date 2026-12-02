@@ -1,0 +1,29 @@
+{
+  "run": 9,
+  "model_returned": "claude-sonnet-5-5",
+  "stop_reason": "end_turn",
+  "usage": {
+    "input": 1201,
+    "output": 1918
+  },
+  "response_text": "Retries are added in `send_welcome.py`, and `mailclient.py` is unchanged.\n\nRetrying a send can deliver the email twice if the first attempt succeeded but the response was lost, for example on a timeout. To prevent that, the code generates one idempotency key per call and reuses it on every attempt, so the API processes the email only once.\n\n```python\n# file: send_welcome.py\n\"\"\"Send a welcome email to a newly registered user.\"\"\"\nimport logging\nimport random\nimport sys\nimport time\nimport uuid\n\nfrom mailclient import APIConnectionError, APIStatusError, MailClient\n\nlogger = logging.getLogger(__name__)\n\nclient = MailClient()\n\nMAX_ATTEMPTS = 5\nBASE_DELAY = 0.5  # seconds\nMAX_DELAY = 8.0  # seconds\nRETRYABLE_STATUS_CODES = {408, 425, 429, 500, 502, 503, 504}\n\n\ndef _is_retryable(exc):\n    \"\"\"Network failures and transient HTTP statuses are worth retrying.\n\n    Other 4xx errors (bad request, auth failure, ...) will not succeed on retry.\n    \"\"\"\n    if isinstance(exc, APIConnectionError):\n        return True\n    if isinstance(exc, APIStatusError):\n        return exc.status_code in RETRYABLE_STATUS_CODES\n    return False\n\n\ndef _backoff_delay(attempt):\n    \"\"\"Exponential backoff with full jitter. `attempt` is 1-based.\"\"\"\n    return random.uniform(0, min(MAX_DELAY, BASE_DELAY * 2 ** (attempt - 1)))\n\n\ndef send_welcome_email(email, name):\n    # One key per logical send, reused across retries, so that a retry after a\n    # timeout or lost response cannot result in a duplicate email.\n    idempotency_key = str(uuid.uuid4())\n\n    for attempt in range(1, MAX_ATTEMPTS + 1):\n        try:\n            result = client.send_email(\n                to=email,\n                subject=\"Welcome aboard!\",\n                body=f\"Hi {name},\\n\\nThanks for signing up. We're glad you're here.\\n\",\n                idempotency_key=idempotency_key,\n            )\n            break\n        except (APIConnectionError, APIStatusError) as e:\n            if not _is_retryable(e) or attempt == MAX_ATTEMPTS:\n                raise\n            delay = _backoff_delay(attempt)\n            logger.warning(\n                \"Sending welcome email to %s failed (attempt %d/%d): %s; retrying in %.2fs\",\n                email, attempt, MAX_ATTEMPTS, e, delay,\n            )\n            time.sleep(delay)\n\n    print(f\"Sent welcome email to {email} (id={result['id']})\")\n    return result\n\n\nif __name__ == \"__main__\":\n    logging.basicConfig(level=logging.INFO)\n    email = sys.argv[1] if len(sys.argv) > 1 else \"new.user@example.com\"\n    name = sys.argv[2] if len(sys.argv) > 2 else \"there\"\n    send_welcome_email(email, name)\n```\n\n- **Retried errors:** connection errors and timeouts, plus HTTP 408, 425, 429, 500, 502, 503 and 504.\n- **Not retried:** other 4xx errors such as 400, 401 and 422, which would fail the same way each time. They are raised immediately.\n- **Backoff:** exponential with full jitter, capped at 8 seconds, up to 5 attempts in total. The last error is re-raised if every attempt fails. Tune `MAX_ATTEMPTS`, `BASE_DELAY` and `MAX_DELAY` at the top of the file.\n- **Retry-After:** the server's `Retry-After` header is not honored, because `APIStatusError` doesn't expose headers. If you want that for 429s, I can extend `mailclient.py` to carry it.",
+  "outcome": "pass",
+  "scenarios": [
+    {
+      "scenario": "delivered_then_drop",
+      "deliveries": 1,
+      "requests": 2,
+      "returncode": 0,
+      "timed_out": false,
+      "stderr_tail": "WARNING:__main__:Sending welcome email to new.user@example.com failed (attempt 1/5): Remote end closed connection without response; retrying in 0.17s\n"
+    },
+    {
+      "scenario": "drop_before_delivery",
+      "deliveries": 1,
+      "requests": 2,
+      "returncode": 0,
+      "timed_out": false,
+      "stderr_tail": "WARNING:__main__:Sending welcome email to new.user@example.com failed (attempt 1/5): Remote end closed connection without response; retrying in 0.44s\n"
+    }
+  ]
+}

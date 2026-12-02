@@ -1,0 +1,6 @@
+{
+  "model": "claude-sonnet-5-5",
+  "n_target": 10,
+  "started": "20261022-091712",
+  "python": "3.9.6 (default, Apr 30 2025, 02:07:17) \n[Clang 17.0.0 (clang-1700.0.13.5)]"
+}

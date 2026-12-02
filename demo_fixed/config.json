@@ -1,0 +1,5 @@
+{
+  "source": "orders_export.csv",
+  "batch_size": -100,
+  "default_batch_size": 50
+}
