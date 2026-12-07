@@ -128,41 +128,6 @@ def same(a, b):
     return ast.dump(a) == ast.dump(b)
 
 
-def has_check_between(tree, entry):
-    """Yes/no (Nov 4 decision): is there a check on this entry that stops the program?
-    Counts (Nov 12 decision b): try/except whose except stops; an `if` that tests the value
-    (the lookup itself, `"key" in config`, isinstance, or a variable assigned from it) and stops.
-    A quiet default (in code) does not count."""
-    up = parents(tree)
-    # 1) try/except around the entry, with an except that stops
-    node = entry
-    while node in up:
-        parent = up[node]
-        if isinstance(parent, ast.Try) and node in parent.body:
-            if parent.handlers and all(stops(h.body) for h in parent.handlers):
-                return True
-        node = parent
-    # 2) an `if` that tests this value and stops
-    names = set()                               # variables assigned straight from the entry
-    if isinstance(up.get(entry), ast.Assign):
-        names = {t.id for t in up[entry].targets if isinstance(t, ast.Name)}
-    key = None
-    if isinstance(entry, ast.Subscript):
-        key = entry.slice.value
-    for node in ast.walk(tree):
-        if not (isinstance(node, ast.If) and stops(node.body)):
-            continue
-        for t in ast.walk(node.test):
-            if isinstance(entry, ast.Subscript) and isinstance(t, ast.Subscript) and same(t, entry):
-                return True                     # if config["batch_size"] <= 0: raise
-            if isinstance(t, ast.Name) and t.id in names:
-                return True                     # bs = config["batch_size"]; if bs <= 0: raise
-            if (key is not None and isinstance(t, ast.Compare) and isinstance(t.left, ast.Constant)
-                    and t.left.value == key and isinstance(t.ops[0], (ast.In, ast.NotIn))):
-                return True                     # if "batch_size" not in config: raise
-    return False
-
-
 def missing_lists(tree, var):
     """Names checked for "missing" by the list form (run_06):
     missing = [k for k in ("a", "b") if k not in config]  then  if missing: stop"""
