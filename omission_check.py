@@ -246,7 +246,15 @@ def decide(kind):
     print(yellow(f"▶ If {what} is bad, what should the code do?"))
     for i, o in enumerate(opts, 1):
         print(f"    {i}) {o}")
-    input("  Which one, and why? (Your rule: stop if it affects the main result.) ")
+    answer = input("  Which one, and why? (Your rule: stop if it affects the main result.) ").strip()
+    first = answer.split(maxsplit=1)
+    pick = first[0].rstrip(").,:") if first else ""
+    reason = first[1].strip() if len(first) > 1 else ""
+    if pick not in ("1", "2"):
+        pick, reason = "?", answer
+    short = {"1": "stop", "2": "keep going with a default", "?": "no choice given"}[pick]
+    print(dim(f"  noted: {what} → {short}"))
+    return what, short, reason
 
 
 def run_with(code, config):
@@ -289,7 +297,7 @@ def stop_predict(kind, key, node, code):
           + (green(verdict) if guess == real else red(verdict)))
     print()
     print(bold("DECIDE"))
-    decide(kind)
+    return (guess == real,) + decide(kind)
 
 
 def stop_inform(kind, node, code, cases):
@@ -299,7 +307,20 @@ def stop_inform(kind, node, code, cases):
     for left, right in what_happens(kind, cases):
         print(f"  {left:<28}→  {right}")
     print()
-    decide(kind)
+    return (None,) + decide(kind)
+
+
+def print_summary(results):
+    """End of the cycle: show every choice back, and how the predictions went."""
+    print()
+    print(dim("─" * 50 + " summary ──"))
+    print(bold("Your choices"))
+    for _, what, short, reason in results:
+        print(f"  {what:<12} {short}" + (f'   "{reason}"' if reason else ""))
+    preds = [ok for ok, *_ in results if ok is not None]
+    if preds:
+        print(f"Predictions: {sum(preds)} of {len(preds)} matched")
+    print("Compare: demo_fixed/process_orders.py is this code rewritten from the author's choices.")
 
 
 if __name__ == "__main__":
@@ -315,12 +336,15 @@ if __name__ == "__main__":
     name = os.path.splitext(os.path.basename(run_json))[0]
     print(bold(f"omission_check · {name} · {len(todo)} place(s) use outside data without a full check"))
     print("Rule: check values where they enter")
+    results = []
     for i, (kind, line, node, cases) in enumerate(todo, 1):
         print()
         print(dim("─" * 50 + f" {i} of {len(todo)} ──"))
         key = kind.split('"')[1] if '["' in kind else None
         if key in PREDICT_FOR and "wrong value" in cases:
-            stop_predict(kind, key, node, code)
+            results.append(stop_predict(kind, key, node, code))
         else:
-            stop_inform(kind, node, code, cases)
+            results.append(stop_inform(kind, node, code, cases))
+    if results:
+        print_summary(results)
     sys.exit(1 if todo else 0)

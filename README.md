@@ -28,13 +28,16 @@ DECIDE
 
 ## How to run
 
-Python 3.9 or later. From the repo folder:
+Python 3.9 or later. Get the code, then work from the repo folder:
 
 ```bash
+git clone <repo URL> && cd <repo folder>
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
 python omission_check.py fallbackcheck/results/claude-sonnet-5-5/20261023-095550/run_02.json
 ```
+
+pip may print a warning suggesting an upgrade; you can ignore it.
 
 The checker stops at each place where outside data enters without a full check. At `batch_size` it asks you to PREDICT, shows what really happens (SEE), then asks you to DECIDE what the code should do, and why.
 
