@@ -1,5 +1,7 @@
 # Predict → See → Decide
 
+[![tests](https://github.com/Leothefirst/predict-see-decide/actions/workflows/tests.yml/badge.svg)](https://github.com/Leothefirst/predict-see-decide/actions/workflows/tests.yml)
+
 Testing AI-written Python for missing input checks.
 
 AI-written code can run without an error and still give a wrong answer. This repo is a worked example of catching that in code Claude Sonnet wrote, and of practising the decisions it leaves out.
@@ -17,10 +19,10 @@ Skills shown: Python, static analysis (`ast`), testing (pytest), experiment desi
 
 Test-run this repo to experience the whole predict → see → decide cycle. It shows how this system is designed for calibration: checking whether your predictions match what the code really does.
 
-You need Python 3.9 or later. No installs, no API key.
+You need Python 3.9 or later (tested on 3.9.6 locally; 3.10 and 3.13 in CI). No installs, no API key.
 
 ```bash
-git clone <repo URL> && cd <repo folder>
+git clone https://github.com/Leothefirst/predict-see-decide.git && cd predict-see-decide
 python3 omission_check.py fallbackcheck/results/claude-sonnet-5-5/20261023-095550/run_02.json
 ```
 
