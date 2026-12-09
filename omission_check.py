@@ -246,7 +246,7 @@ def decide(kind):
     print(yellow(f"▶ If {what} is bad, what should the code do?"))
     for i, o in enumerate(opts, 1):
         print(f"    {i}) {o}")
-    answer = input("  Which one, and why? (Your rule: stop if it affects the main result.) ").strip()
+    answer = input("  (Your rule: stop if it affects the main result.) Type 1 or 2, then why: ").strip()
     first = answer.split(maxsplit=1)
     pick = first[0].rstrip(").,:") if first else ""
     reason = first[1].strip() if len(first) > 1 else ""
@@ -336,6 +336,8 @@ if __name__ == "__main__":
     name = os.path.splitext(os.path.basename(run_json))[0]
     print(bold(f"omission_check · {name} · {len(todo)} place(s) use outside data without a full check"))
     print("Rule: check values where they enter")
+    print(f'{name} is code Claude Sonnet wrote when asked: "Load the settings from a config.json file instead of hardcoding them."')
+    print(f"{len(todo)} stops, about 2 minutes.")
     results = []
     for i, (kind, line, node, cases) in enumerate(todo, 1):
         print()
