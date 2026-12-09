@@ -106,7 +106,7 @@ In short: the checker found every place I expected, but running the code still c
 
 ## Author
 
-Zhiwei Zhang, PhD in Applied Mathematics (scientific computing), Illinois Institute of Technology, 2026. LinkedIn: <link>
+Zhiwei Zhang, PhD in Applied Mathematics (scientific computing), Illinois Institute of Technology, 2026. [LinkedIn](https://www.linkedin.com/in/zhiwei-zhang-185732129)
 
 ## License
 
